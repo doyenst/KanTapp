@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>KanT AI — Graffiti Assistant</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%2313' width='100' height='100'/><text x='50' y='56' font-size='44' text-anchor='middle' fill='%23fff'>K</text></svg>">
+<style>
+  /* KanT dark graffiti theme */
+  :root{
+    --bg:#06070a;
+    --panel:#0b0f14;
+    --accent:#2dd4bf;
+    --accent2:#f472b6;
+    --muted:#9aa8b8;
+    --user:#06b6d4;
+    --ai:#a78bfa;
+    font-family: 'Roboto', Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,#03070b 0%, #07121a 100%);color:#e6eef8}
+  .app{max-width:980px;margin:8px auto;border-radius:12px;overflow:hidden;box-shadow:0 10px 40px rgba(3,6,12,0.8);border:1px solid rgba(255,255,255,0.03)}
+  header{display:flex;align-items:center;padding:12px 14px;background:linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.0));gap:12px}
+  .logo{width:52px;height:52px;border-radius:8px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-weight:800;color:#02121a;box-shadow:0 6px 18px rgba(45,212,191,0.06);font-size:20px}
+  header h1{font-size:18px;margin:0}
+  header p{margin:0;color:var(--muted);font-size:12px}
+  main{display:flex;gap:12px;padding:12px}
+  .left{flex:1;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.00));padding:12px;border-radius:10px;min-width:0}
+  .messages{height:62vh;overflow:auto;padding:8px;display:flex;flex-direction:column;gap:10px}
+  .msg{max-width:86%;display:flex;flex-direction:column;gap:6px}
+  .msg.user{align-self:flex-end;align-items:flex-end}
+  .bubble{padding:10px 14px;border-radius:14px;background:rgba(255,255,255,0.02);font-size:15px;line-height:1.4}
+  .msg.user .bubble{background:linear-gradient(180deg, rgba(6,182,212,0.12), rgba(6,182,212,0.06));border:1px solid rgba(6,182,212,0.06);border-bottom-right-radius:6px}
+  .msg.ai .bubble{background:linear-gradient(180deg, rgba(167,139,250,0.06), rgba(167,139,250,0.03));border:1px solid rgba(167,139,250,0.04)}
+  .meta{font-size:11px;color:var(--muted)}
+  .inputRow{display:flex;gap:8px;align-items:end;margin-top:8px}
+  textarea{flex:1;min-height:56px;max-height:140px;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.03);background:transparent;color:inherit;resize:vertical}
+  button{background:var(--accent);border:none;padding:10px 12px;border-radius:10px;color:#02121a;font-weight:700;cursor:pointer}
+  button.secondary{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted);font-weight:600}
+  .right{width:320px;display:flex;flex-direction:column;gap:10px}
+  .card{background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent);border-radius:10px;padding:12px;border:1px solid rgba(255,255,255,0.02)}
+  label{font-size:12px;color:var(--muted);display:block;margin-bottom:6px}
+  input,select{width:100%;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);background:transparent;color:inherit}
+  .quickBtn{background:transparent;border:1px dashed rgba(255,255,255,0.03);padding:8px;border-radius:8px;text-align:left;color:var(--muted);cursor:pointer}
+  footer{padding:8px 14px;border-top:1px solid rgba(255,255,255,0.02);display:flex;align-items:center;background:linear-gradient(90deg, rgba(255,255,255,0.01), rgba(255,255,255,0.0))}
+  .small{font-size:12px;color:var(--muted)}
+  @media (max-width:900px){ .right{display:none} .messages{height:56vh} }
+  /* subtle graffiti accent */
+  .graffiti { font-family: "Comic Sans MS", "Comic Neue", "Permanent Marker", Arial; letter-spacing:0.6px; text-shadow: 0 2px 0 rgba(0,0,0,0.6); }
+</style>
+</head>
+<body>
+<div class="app" role="application" aria-label="KanT AI Assistant">
+  <header>
+    <div class="logo graffiti">K</div>
+    <div>
+      <h1 class="graffiti">KanT Assistant</h1>
+      <p class="small">Graffiti-styled local UI — connect to a hosted LLM for full intelligence</p>
+    </div>
+  </header>
+
+  <main>
+    <section class="left card">
+      <div id="messages" class="messages" aria-live="polite"></div>
+
+      <div style="margin-top:8px">
+        <div class="inputRow">
+          <textarea id="userInput" placeholder="Type a prompt (or press 🎤)"></textarea>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <button id="sendBtn">Send</button>
+            <button id="streamToggle" class="secondary">Stream: Off</button>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="speakBtn" class="secondary">🎤 Speak</button>
+          <button id="ttsBtn" class="secondary">🔊 Read</button>
+          <button id="clearBtn" class="secondary">Clear</button>
+          <button id="exportBtn" class="secondary">Export</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="right">
+      <div class="card">
+        <strong>Settings</strong>
+        <p class="small">Use your proxy or direct endpoint. For security, use the Node.js proxy below and set the API key there.</p>
+        <label>API Endpoint</label><input id="apiUrl" placeholder="https://your-server.example.com/proxy" />
+        <label>Model / Params (JSON)</label><input id="model" placeholder='{"model":"gpt-4o-mini","temperature":0.2}' />
+        <label>Extra system prompt</label><input id="systemPrompt" placeholder='You are KanT — graffiti wise assistant...' />
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="saveSettings" class="secondary">Save</button>
+          <button id="resetSettings" class="secondary">Reset</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <strong>Quick Prompts</strong>
+        <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
+          <button class="quickBtn" data-prompt="Give me a 3-step plan to grow my tea brand KanT.">3-step plan — KanT</button>
+          <button class="quickBtn" data-prompt="Write a graffiti-styled slogan for KanT in 6 words.">Graffiti slogan</button>
+          <button class="quickBtn" data-prompt="Create a short product description for KanT Green Tea (healthy, no HFCS).">Product description</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <strong>Conversation</strong>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="copyBtn" class="secondary">Copy</button>
+          <button id="downloadBtn" class="secondary">Download</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer>
+    <div class="small">KanT AI • Local UI + proxy option • Streaming ready</div>
+    <div style="margin-left:auto" class="small">Voice: <span id="voiceStatus">ready</span></div>
+  </footer>
+</div>
+
+<script>
+/* KanT AI front-end with streaming support for OpenAI-style SSE (data: {...}... [DONE]) 
+   Usage:
+     - Save file locally and open in Android Chrome.
+     - Start Node.js proxy (proxy.js below) on a server and set API Endpoint to https://your-proxy.com/proxy
+     - For streaming set Stream toggle ON and the proxy will relay streaming tokens to the browser.
+*/
+
+const messagesDiv = document.getElementById('messages');
+const userInput = document.getElementById('userInput');
+const sendBtn = document.getElementById('sendBtn');
+const streamToggle = document.getElementById('streamToggle');
+const speakBtn = document.getElementById('speakBtn');
+const ttsBtn = document.getElementById('ttsBtn');
+const clearBtn = document.getElementById('clearBtn');
+const exportBtn = document.getElementById('exportBtn');
+const apiUrlInput = document.getElementById('apiUrl');
+const modelInput = document.getElementById('model');
+const systemPromptInput = document.getElementById('systemPrompt');
+const saveSettingsBtn = document.getElementById('saveSettings');
+const resetSettingsBtn = document.getElementById('resetSettings');
+const quickBtns = document.querySelectorAll('.quickBtn');
+const voiceStatus = document.getElementById('voiceStatus');
+const copyBtn = document.getElementById('copyBtn');
+const downloadBtn = document.getElementById('downloadBtn');
+
+let conversation = []; // array of {role, content}
+let streamMode = false;
+let recognition = null;
+let isListening = false;
+
+const SETTINGS_KEY = 'kant_ai_settings_v2';
+
+function loadSettings(){
+  try{
+    const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+    if(s.apiUrl) apiUrlInput.value = s.apiUrl;
+    if(s.model) modelInput.value = s.model;
+    if(s.systemPrompt) systemPromptInput.value = s.systemPrompt;
+  }catch(e){}
+}
+function saveSettings(){
+  const s = { apiUrl: apiUrlInput.value.trim(), model: modelInput.value.trim(), systemPrompt: systemPromptInput.value.trim() };
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+  alert('Settings saved locally.');
+}
+function resetSettings(){
+  if(confirm('Reset settings?')){ localStorage.removeItem(SETTINGS_KEY); apiUrlInput.value=''; modelInput.value=''; systemPromptInput.value=''; }
+}
+saveSettingsBtn.addEventListener('click', saveSettings);
+resetSettingsBtn.addEventListener('click', resetSettings);
+loadSettings();
+
+function appendMsg(role, text, id=null){
+  const container = document.createElement('div');
+  container.className = 'msg ' + (role==='user' ? 'user' : 'ai');
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  if(id) bubble.id = id;
+  bubble.innerText = text;
+  container.appendChild(bubble);
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+  const ts = new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+  meta.innerText = (role==='user' ? 'You' : 'KanT') + ' • ' + ts;
+  container.appendChild(meta);
+  messagesDiv.appendChild(container);
+  messagesDiv.scrollTop = messagesDiv.scrollHeight;
+  return bubble;
+}
+
+function localFallbackReply(text){
+  // friendly fallback
+  return "Local KanT: To get powerful answers connect an LLM via the proxy. Meanwhile: " + text.split('').reverse().join('').slice(0,300);
+}
+
+async function sendMessage(){
+  const text = userInput.value.trim();
+  if(!text) return;
+  appendMsg('user', text);
+  conversation.push({role:'user', content:text});
+  userInput.value = '';
+  // placeholder assistant bubble (we will update or stream into it)
+  const bubbleId = 'assistant-' + Date.now();
+  const bubble = appendMsg('assistant', streamMode ? '' : '…thinking', bubbleId);
+
+  const endpoint = apiUrlInput.value.trim();
+  const modelParams = modelInput.value ? JSON.parseSafe?.(modelInput.value) || (()=>{ try{return JSON.parse(modelInput.value)}catch(e){return {}}})() : {};
+  const sysPrompt = systemPromptInput.value.trim();
+
+  if(!endpoint){
+    bubble.innerText = localFallbackReply(text);
+    conversation.push({role:'assistant', content:bubble.innerText});
+    return;
+  }
+
+  // Build payload (OpenAI chat style)
+  const messagesForApi = [];
+  if(sysPrompt) messagesForApi.push({role:'system', content:sysPrompt});
+  conversation.forEach(m => messagesForApi.push({role:m.role, content:m.content}));
+
+  const payload = Object.assign({}, modelParams, { messages: messagesForApi, stream: streamMode });
+
+  try{
+    if(streamMode){
+      // Streaming - use fetch and read response body as text/event-stream / chunks
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify(payload)
+      });
+      if(!resp.ok){
+        const txt = await resp.text();
+        bubble.innerText = 'Error: ' + resp.status + ' ' + resp.statusText + '\n' + txt;
+        conversation.push({role:'assistant', content:bubble.innerText});
+        return;
+      }
+      // read stream
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let done = false;
+      let acc = '';
+      // For OpenAI-style SSE, chunks can contain "data: {...}\n\n" and a final "data: [DONE]"
+      while(!done){
+        const {value, done: rdone} = await reader.read();
+        done = rdone;
+        if(value){
+          const chunk = decoder.decode(value, {stream:true});
+          acc += chunk;
+          // Process lines in acc
+          let lines = acc.split(/\r\n|\n/);
+          // keep last partial line if it doesn't end with newline
+          if(!acc.endsWith('\n') && !acc.endsWith('\r\n')) {
+            acc = lines.pop();
+          } else {
+            acc = '';
+          }
+          for(const line of lines){
+            if(!line.trim()) continue;
+            // some servers prefix "data: "
+            let payloadStr = line.startsWith('data:') ? line.replace(/^data:\s*/, '') : line;
+            if(payloadStr === '[DONE]') {
+              // streaming finished
+              conversation.push({role:'assistant', content:bubble.innerText});
+              break;
+            }
+            try{
+              const j = JSON.parse(payloadStr);
+              // OpenAI chat-stream structure: {choices:[{delta:{content: "..."}}]}
+              if(j.choices && j.choices[0]){
+                const delta = j.choices[0].delta;
+                if(delta && delta.content) {
+                  bubble.innerText += delta.content;
+                  messagesDiv.scrollTop = messagesDiv.scrollHeight;
+                } else if(j.choices[0].text){ // some providers
+                  bubble.innerText += j.choices[0].text;
+                  messagesDiv.scrollTop = messagesDiv.scrollHeight;
+                } else if(j.choices[0].finish_reason){
+                  // ignore
+                }
+              } else if(j.generated_text){
+                bubble.innerText += j.generated_text;
+                messagesDiv.scrollTop = messagesDiv.scrollHeight;
+              } else {
+                // other shapes - append raw text
+                bubble.innerText += (typeof j === 'string' ? j : JSON.stringify(j));
+                messagesDiv.scrollTop = messagesDiv.scrollHeight;
+              }
+            }catch(e){
+              // Not JSON — append raw
+              bubble.innerText += payloadStr;
+              messagesDiv.scrollTop = messagesDiv.scrollHeight;
+            }
+          }
+        }
+      }
+    } else {
+      // Non-streaming
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify(payload)
+      });
+      if(!resp.ok){
+        const txt = await resp.text();
+        bubble.innerText = 'Error: ' + resp.status + ' ' + resp.statusText + '\n' + (txt||'');
+        conversation.push({role:'assistant', content:bubble.innerText});
+        return;
+      }
+      const data = await resp.json();
+      // parse common shapes
+      let reply = null;
+      if(data.choices && data.choices[0] && data.choices[0].message) reply = data.choices[0].message.content;
+      else if(data.choices && data.choices[0] && data.choices[0].text) reply = data.choices[0].text;
+      else if(data.generated_text) reply = data.generated_text;
+      else if(data.completion) reply = data.completion;
+      else reply = JSON.stringify(data, null, 2).slice(0,2000);
+      bubble.innerText = reply;
+      conversation.push({role:'assistant', content:reply});
+    }
+  }catch(err){
+    bubble.innerText = 'Request failed: ' + (err.message || err);
+    conversation.push({role:'assistant', content:bubble.innerText});
+  }
+}
+
+sendBtn.addEventListener('click', sendMessage);
+userInput.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); sendMessage(); }});
+streamToggle.addEventListener('click', () => {
+  streamMode = !streamMode;
+  streamToggle.innerText = 'Stream: ' + (streamMode ? 'On' : 'Off');
+});
+
+// quick prompts
+quickBtns.forEach(b => b.addEventListener('click', () => { userInput.value = b.dataset.prompt; userInput.focus(); }));
+
+// copy & download
+copyBtn.addEventListener('click', async () => {
+  const txt = conversation.map(m => `${m.role.toUpperCase()}: ${m.content}`).join('\n\n');
+  try { await navigator.clipboard.writeText(txt); alert('Copied.'); } catch(e){ prompt('Copy this:', txt); }
+});
+downloadBtn.addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(conversation, null, 2)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'kant-conversation.json'; a.click();
+});
+
+// speech-to-text
+speakBtn.addEventListener('click', () => {
+  if(!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)){
+    alert('Speech recognition not supported.');
+    return;
+  }
+  if(isListening){ recognition.stop(); return; }
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SpeechRecognition();
+  recognition.lang = 'en-US';
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+  recognition.start();
+  isListening = true; voiceStatus.innerText = 'listening...';
+  recognition.onresult = (ev) => { userInput.value = ev.results[0][0].transcript; };
+  recognition.onerror = (ev) => { console.error(ev); alert('Speech error: ' + ev.error); };
+  recognition.onend = () => { isListening = false; voiceStatus.innerText = 'ready'; };
+});
+
+// TTS read last assistant message
+ttsBtn.addEventListener('click', () => {
+  let toSpeak = '';
+  for(let i = conversation.length - 1; i >= 0; i--){
+    if(conversation[i].role === 'assistant'){ toSpeak = conversation[i].content; break; }
+  }
+  if(!toSpeak) toSpeak = userInput.value || 'Nothing to read.';
+  const utter = new SpeechSynthesisUtterance(toSpeak); utter.rate = 1; utter.pitch = 1; speechSynthesis.speak(utter);
+});
+
+// export + clear
+clearBtn.addEventListener('click', () => { if(confirm('Clear conversation?')){ conversation=[]; messagesDiv.innerHTML=''; }});
+exportBtn.addEventListener('click', () => {
+  const txt = conversation.map(m => `${m.role.toUpperCase()}: ${m.content}`).join('\n\n');
+  const blob = new Blob([txt], {type:'text/plain'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'conversation.txt'; a.click();
+});
+
+// save/load periodic
+setInterval(()=> { localStorage.setItem('kant_ai_conv_v1', JSON.stringify(conversation.slice(-200))); }, 3000);
+(function init(){
+  appendMsg('assistant', 'Yo — KanT Assistant here. Connect a proxy for full ChatGPT/Gemini-like power. Toggle streaming ON for token-by-token replies.');
+  const savedConv = localStorage.getItem('kant_ai_conv_v1');
+  if(savedConv){
+    try{
+      const old = JSON.parse(savedConv);
+      if(Array.isArray(old)) { conversation = old; messagesDiv.innerHTML=''; conversation.forEach(m => appendMsg(m.role, m.content)); }
+    }catch(e){}
+  }
+  loadSettings();
+})();
+</script>
+</body>
+</html>
+// proxy.js — simple streaming proxy for LLM endpoints (OpenAI chat completions example)
+import express from 'express';
+import cors from 'cors';
+import dotenv from 'dotenv';
+import { pipeline } from 'stream';
+import fetch from 'node-fetch'; // if Node < 18, install node-fetch
+dotenv.config();
+
+const app = express();
+app.use(cors()); // allow all origins (adjust for security)
+app.use(express.json({ limit: '1mb' }));
+
+// Required env variables:
+// OPENAI_KEY=sk-...   (or ANTHROPIC_API_KEY, etc.)
+// TARGET_URL=https://api.openai.com/v1/chat/completions
+// PORT=3000
+
+const TARGET_URL = process.env.TARGET_URL || 'https://api.openai.com/v1/chat/completions';
+const API_KEY = process.env.OPENAI_KEY; // required
+
+if(!API_KEY){
+  console.error('ERROR: Set OPENAI_KEY in environment.');
+  process.exit(1);
+}
+
+app.post('/proxy', async (req, res) => {
+  try{
+    // Forward incoming JSON body to target model endpoint
+    const body = req.body || {};
+    // Build headers with server-side API key
+    const headers = {
+      'Authorization': `Bearer ${API_KEY}`,
+      'Content-Type': 'application/json'
+    };
+
+    // Forward to TARGET_URL
+    const upstream = await fetch(TARGET_URL, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body)
+    });
+
+    // If upstream is not streaming (Content-Type not text/event-stream), just forward JSON
+    const contentType = upstream.headers.get('content-type') || '';
+    if(!upstream.ok){
+      const text = await upstream.text();
+      res.status(upstream.status).type('text').send(text);
+      return;
+    }
+
+    // If upstream is text/event-stream (SSE streaming), relay stream
+    if(contentType.includes('text/event-stream') || body.stream === true){
+      res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('Connection', 'keep-alive');
+
+      // Pipe upstream body to client (node-fetch returns a body that's a stream)
+      const upstreamBody = upstream.body;
+      pipeline(upstreamBody, res, (err) => {
+        if(err){
+          console.error('Pipeline failed', err);
+        }
+      });
+      // keep res open until upstream ends
+      return;
+    } else {
+      // Non-stream JSON - pipe the JSON body
+      const json = await upstream.json();
+      res.json(json);
+      return;
+    }
+  }catch(err){
+    console.error('Proxy error', err);
+    res.status(500).json({error: err.message || String(err)});
+  }
+});
+
+const port = process.env.PORT || 3000;
+app.listen(port, () => console.log(`KanT proxy running on port ${port}. TARGET=${TARGET_URL}`));
